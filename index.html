@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeCanvas Studio — Live Web Practice Environment</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            ide: {
+              bg: '#0d1117',
+              surface: '#161b22',
+              panel: '#1c2128',
+              border: '#30363d',
+              hover: '#262c36',
+              accent: '#3b82f6',
+              accentHover: '#2563eb',
+              text: '#e6edf3',
+              muted: '#8b949e',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbars for IDE feel */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+
+    /* Synchronized Line Numbers & Textarea Editor */
+    .editor-textarea {
+      tab-size: 2;
+      -moz-tab-size: 2;
+      caret-color: #60a5fa;
+      line-height: 1.6;
+      font-variant-ligatures: none;
+    }
+    .line-numbers {
+      line-height: 1.6;
+      user-select: none;
+    }
+
+    /* Resizer handle active state */
+    .resizer-active {
+      background-color: #3b82f6 !important;
+    }
+
+    /* Prevent iframe pointer capture while dragging split divider */
+    body.is-resizing iframe {
+      pointer-events: none;
+    }
+    body.is-resizing {
+      cursor: col-resize;
+      user-select: none;
+    }
+  </style>
+</head>
+<body class="bg-ide-bg text-ide-text font-sans h-screen w-screen overflow-hidden flex flex-col select-none">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="h-14 bg-ide-surface border-b border-ide-border px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-20">
+    <!-- Left: Brand & Template Selector -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-500/20">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+          </svg>
+        </div>
+        <div class="hidden sm:block">
+          <h1 class="text-sm font-bold tracking-tight text-white leading-none">CodeCanvas <span class="text-blue-400 font-semibold">Studio</span></h1>
+          <p class="text-[11px] text-ide-muted mt-0.5">Live Web Sandbox</p>
+        </div>
+      </div>
+
+      <div class="h-5 w-[1px] bg-ide-border hidden md:block"></div>
+
+      <!-- Starter Templates Dropdown -->
+      <div class="flex items-center gap-1.5">
+        <label for="templateSelect" class="text-xs text-ide-muted hidden lg:inline">Template:</label>
+        <div class="relative">
+          <select id="templateSelect" aria-label="Starter Templates" class="appearance-none bg-ide-panel hover:bg-ide-hover text-ide-text text-xs font-medium rounded-lg border border-ide-border pl-3 pr-8 py-1.5 focus:outline-none focus:border-blue-500 transition cursor-pointer">
+            <option value="welcome">✨ Interactive Welcome</option>
+            <option value="card">🪪 Glassmorphic Profile Card</option>
+            <option value="todo">✅ Task Manager App</option>
+            <option value="animation">🌌 CSS Orbital Animation</option>
+            <option value="blank">📄 Blank Canvas</option>
+          </select>
+          <svg class="w-3.5 h-3.5 text-ide-muted pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center/Right: Actions & Controls -->
+    <div class="flex items-center gap-2">
+      <!-- Auto-Run Toggle + Manual Run -->
+      <div class="flex items-center bg-ide-panel border border-ide-border rounded-lg p-0.5">
+        <button id="autoRunToggle" title="Toggle live auto-preview as you type" class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/15 text-emerald-400 transition">
+          <span id="autoRunDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="hidden sm:inline">Auto-Run</span>
+        </button>
+        <button id="manualRunBtn" title="Run Code Now (Ctrl/Cmd + Enter)" class="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-ide-text hover:bg-ide-hover transition">
+          <svg class="w-3.5 h-3.5 text-blue-400" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+          </svg>
+          <span>Run</span>
+        </button>
+      </div>
+
+      <!-- Format Code Button -->
+      <button id="formatBtn" title="Auto-indent current code" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-ide-panel hover:bg-ide-hover text-ide-text border border-ide-border transition">
+        <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h14" />
+        </svg>
+        <span class="hidden md:inline">Format</span>
+      </button>
+
+      <!-- Reset Template Button -->
+      <button id="resetBtn" title="Reset to selected template default" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-ide-panel hover:bg-ide-hover text-ide-text border border-ide-border transition">
+        <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span class="hidden md:inline">Reset</span>
+      </button>
+
+      <!-- Download Single HTML File -->
+      <button id="downloadBtn" title="Export standalone index.html file" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-sm shadow-blue-600/30 transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        <span class="hidden sm:inline">Download HTML</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MOBILE VIEW SWITCHER (Visible only on small screens < 768px) -->
+  <div class="flex md:hidden bg-ide-surface border-b border-ide-border p-1.5 gap-1.5 shrink-0">
+    <button id="mobileTabCode" class="flex-1 py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white transition">Code Editor</button>
+    <button id="mobileTabPreview" class="flex-1 py-1.5 rounded-md text-xs font-semibold bg-ide-panel text-ide-muted hover:text-white transition">Live Preview</button>
+  </div>
+
+  <!-- MAIN SPLIT WORKSPACE -->
+  <main id="workspace" class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+    <!-- LEFT PANE: CODE EDITOR -->
+    <section id="editorPane" class="w-full md:w-1/2 h-full flex flex-col bg-ide-bg min-w-[260px] overflow-hidden">
+      <!-- Editor Tabs & Mode Switcher -->
+      <div class="h-10 bg-ide-surface border-b border-ide-border px-2 flex items-center justify-between gap-2 shrink-0">
+        <!-- Language Tabs -->
+        <div id="splitTabs" class="flex items-center gap-1 h-full pt-1">
+          <button data-lang="html" class="lang-tab active-tab h-full px-3 rounded-t-lg text-xs font-semibold flex items-center gap-1.5 border-t border-x border-ide-border bg-ide-bg text-orange-400 transition">
+            <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+            HTML
+          </button>
+          <button data-lang="css" class="lang-tab h-full px-3 rounded-t-lg text-xs font-medium flex items-center gap-1.5 border-t border-x border-transparent text-ide-muted hover:text-ide-text hover:bg-ide-panel/50 transition">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            CSS
+          </button>
+          <button data-lang="js" class="lang-tab h-full px-3 rounded-t-lg text-xs font-medium flex items-center gap-1.5 border-t border-x border-transparent text-ide-muted hover:text-ide-text hover:bg-ide-panel/50 transition">
+            <span class="w-2 h-2 rounded-full bg-yellow-400"></span>
+            JS
+          </button>
+        </div>
+
+        <!-- Unified Single-File Label (shown when unified mode active) -->
+        <div id="unifiedBadge" class="hidden items-center gap-2 px-2">
+          <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+          <span class="text-xs font-semibold text-purple-300">Single-File HTML Mode</span>
+        </div>
+
+        <!-- Mode Toggle Button -->
+        <button id="modeToggleBtn" title="Switch between 3-Tab mode (HTML/CSS/JS) and Unified Single-File HTML mode" class="px-2.5 py-1 rounded-md text-[11px] font-medium bg-ide-panel hover:bg-ide-hover text-ide-muted hover:text-white border border-ide-border transition shrink-0">
+          Single-File Mode
+        </button>
+      </div>
+
+      <!-- Code Writing Area with Synchronized Line Numbers -->
+      <div class="flex-1 relative flex overflow-hidden bg-ide-bg">
+        <!-- Line Numbers Gutter -->
+        <div id="lineNumbers" aria-hidden="true" class="line-numbers w-12 py-4 pr-3 text-right font-mono text-xs text-ide-muted/60 bg-ide-bg border-r border-ide-border/50 overflow-hidden shrink-0">1</div>
+
+        <!-- Textarea Input -->
+        <textarea
+          id="codeEditor"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+          autocorrect="off"
+          placeholder="Write your code here..."
+          class="editor-textarea flex-1 w-full h-full p-4 bg-transparent text-ide-text font-mono text-[13px] resize-none focus:outline-none overflow-auto select-text"
+        ></textarea>
+      </div>
+
+      <!-- Editor Status Footer -->
+      <div class="h-7 bg-ide-surface border-t border-ide-border px-3 flex items-center justify-between text-[11px] text-ide-muted shrink-0">
+        <div class="flex items-center gap-3">
+          <span id="cursorPos">Ln 1, Col 1</span>
+          <span id="activeLangLabel" class="uppercase font-semibold text-ide-text/80">HTML</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="hidden sm:inline">Tab = 2 spaces • Auto-closing brackets</span>
+          <span id="saveIndicator" class="text-emerald-400/90">● Ready</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- DRAGGABLE SPLIT RESIZER (Desktop/Tablet) -->
+    <div id="splitResizer" title="Drag to resize editor and preview" class="hidden md:flex w-1.5 hover:w-2 bg-ide-border hover:bg-blue-500 cursor-col-resize items-center justify-center transition-colors shrink-0 z-10 group">
+      <div class="w-0.5 h-8 rounded-full bg-ide-muted/50 group-hover:bg-white"></div>
+    </div>
+
+    <!-- RIGHT PANE: LIVE PREVIEW & CONSOLE -->
+    <section id="previewPane" class="hidden md:flex flex-1 h-full flex-col bg-[#0a0d12] min-w-[260px] overflow-hidden">
+      <!-- Browser-like Header Bar -->
+      <div class="h-10 bg-ide-surface border-b border-ide-border px-3 flex items-center justify-between gap-2 shrink-0">
+        <!-- Left: Traffic Lights & Address Pill -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+          </div>
+          <div class="hidden sm:flex items-center gap-1.5 bg-ide-bg border border-ide-border rounded-md px-2.5 py-0.5 text-[11px] text-ide-muted truncate max-w-[210px]">
+            <svg class="w-3 h-3 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <span class="truncate">localhost:3000/preview</span>
+          </div>
+        </div>
+
+        <!-- Center: Responsive Viewport Toggles -->
+        <div class="flex items-center bg-ide-panel border border-ide-border rounded-lg p-0.5">
+          <button data-viewport="100%" title="Desktop View (100%)" class="viewport-btn active-vp px-2 py-1 rounded-md text-[11px] font-medium bg-ide-hover text-white flex items-center gap-1 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+            <span class="hidden lg:inline">100%</span>
+          </button>
+          <button data-viewport="768px" title="Tablet View (768px)" class="viewport-btn px-2 py-1 rounded-md text-[11px] font-medium text-ide-muted hover:text-white flex items-center gap-1 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            <span class="hidden lg:inline">768px</span>
+          </button>
+          <button data-viewport="375px" title="Mobile View (375px)" class="viewport-btn px-2 py-1 rounded-md text-[11px] font-medium text-ide-muted hover:text-white flex items-center gap-1 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            <span class="hidden lg:inline">375px</span>
+          </button>
+        </div>
+
+        <!-- Right: Refresh Preview -->
+        <div class="flex items-center gap-1.5">
+          <span id="viewportBadge" class="text-[11px] font-mono text-ide-muted hidden xl:inline">100%</span>
+          <button id="refreshPreviewBtn" title="Reload Live Preview" class="p-1.5 rounded-lg bg-ide-panel hover:bg-ide-hover text-ide-muted hover:text-white border border-ide-border transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Sandboxed Iframe Container -->
+      <div id="iframeStage" class="flex-1 w-full overflow-auto flex justify-center items-start bg-[#0a0d12] p-0 transition-all">
+        <iframe
+          id="previewFrame"
+          title="Live Website Preview"
+          sandbox="allow-scripts allow-modals allow-forms allow-popups"
+          class="w-full h-full bg-white border-0 shadow-2xl transition-all duration-200"
+        ></iframe>
+      </div>
+
+      <!-- COLLAPSIBLE JAVASCRIPT CONSOLE PANEL -->
+      <div id="consolePanel" class="bg-ide-surface border-t border-ide-border flex flex-col shrink-0 transition-all duration-200 h-36">
+        <!-- Console Header -->
+        <div id="consoleHeader" class="h-8 px-3 bg-ide-panel/80 border-b border-ide-border/70 flex items-center justify-between cursor-pointer hover:bg-ide-hover/60 transition">
+          <div class="flex items-center gap-2">
+            <svg id="consoleChevron" class="w-3.5 h-3.5 text-ide-muted transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+            <span class="text-xs font-semibold text-ide-text">Console</span>
+            <span id="consoleCount" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-ide-bg text-ide-muted border border-ide-border">0</span>
+            <span id="consoleErrorBadge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-rose-500/20 text-rose-400 border border-rose-500/30">0 errors</span>
+          </div>
+          <div class="flex items-center gap-2" onclick="event.stopPropagation()">
+            <button id="clearConsoleBtn" title="Clear Console Output" class="px-2 py-0.5 rounded text-[11px] font-medium text-ide-muted hover:text-white hover:bg-ide-hover transition">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Console Logs Output Stream -->
+        <div id="consoleOutput" class="flex-1 overflow-y-auto p-2 font-mono text-xs space-y-1 select-text bg-ide-bg/90">
+          <div class="text-ide-muted/70 italic text-[11px] px-1">Console ready. Use console.log(), console.warn(), or console.error() in your JS.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TOAST NOTIFICATION / CUSTOM MODAL OVERLAY (Never uses alert/confirm) -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-ide-surface border border-ide-border rounded-xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 class="text-sm font-bold text-white mb-1.5">Reset Code to Template?</h3>
+      <p class="text-xs text-ide-muted leading-relaxed mb-4">This will overwrite your current HTML, CSS, and JavaScript changes with the starter template code.</p>
+      <div class="flex justify-end gap-2">
+        <button id="cancelResetBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-ide-panel hover:bg-ide-hover text-ide-text border border-ide-border transition">Cancel</button>
+        <button id="confirmResetBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">Reset Code</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * STARTER TEMPLATES REPOSITORY
+     * Pre-built interactive projects to immediately showcase live rendering
+     */
+    const TEMPLATES = {
+      welcome: {
+        html: `<div class="hero-card">
+  <span class="badge">Live Interactive Sandbox</span>
+  <h1>Build &amp; Visualize Instantly</h1>
+  <p>Edit the <strong>HTML</strong>, <strong>CSS</strong>, or <strong>JavaScript</strong> on the left and watch your web app come alive in real time.</p>
+  
+  <div class="counter-box">
+    <button id="decrementBtn" aria-label="Decrease">−</button>
+    <span id="countDisplay">0</span>
+    <button id="incrementBtn" aria-label="Increase">+</button>
+  </div>
+
+  <div class="actions">
+    <button id="themeBtn" class="primary-btn">Switch Accent Color</button>
+    <button id="logBtn" class="secondary-btn">Test Console Log</button>
+  </div>
+</div>`,
+        css: `* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: radial-gradient(circle at top left, #1e293b, #0f172a);
+  color: #f8fafc;
+}
+
+.hero-card {
+  width: 100%;
+  max-width: 440px;
+  background: rgba(30, 41, 59, 0.75);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 20px;
+  padding: 2rem;
+  text-align: center;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  transition: transform 0.25s ease;
+}
+
+.hero-card:hover {
+  transform: translateY(-3px);
+}
+
+.badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.18);
+  color: #60a5fa;
+  margin-bottom: 1rem;
+}
+
+h1 {
+  font-size: 1.65rem;
+  font-weight: 700;
+  margin-bottom: 0.65rem;
+  letter-spacing: -0.02em;
+}
+
+p {
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: #94a3b8;
+  margin-bottom: 1.5rem;
+}
+
+.counter-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.25rem;
+  background: rgba(15, 23, 42, 0.7);
+  padding: 0.5rem 0.75rem;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  margin-bottom: 1.5rem;
+}
+
+.counter-box button {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: #334155;
+  color: white;
+  font-size: 1.2rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.counter-box button:hover {
+  background: #475569;
+}
+
+#countDisplay {
+  font-size: 1.4rem;
+  font-weight: 700;
+  min-width: 2.2rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.primary-btn, .secondary-btn {
+  padding: 0.65rem 1.1rem;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s ease;
+}
+
+.primary-btn {
+  background: var(--accent, #3b82f6);
+  color: white;
+  box-shadow: 0 8px 20px -4px rgba(59, 130, 246, 0.45);
+}
+
+.primary-btn:hover {
+  filter: brightness(1.1);
+}
+
+.secondary-btn {
+  background: rgba(148, 163, 184, 0.15);
+  color: #e2e8f0;
+}
+
+.secondary-btn:hover {
+  background: rgba(148, 163, 184, 0.25);
+}`,
+        js: `let count = 0;
+const colors = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899'];
+let colorIdx = 0;
+
+const countDisplay = document.getElementById('countDisplay');
+const incBtn = document.getElementById('incrementBtn');
+const decBtn = document.getElementById('decrementBtn');
+const themeBtn = document.getElementById('themeBtn');
+const logBtn = document.getElementById('logBtn');
+
+incBtn.addEventListener('click', () => {
+  count++;
+  countDisplay.textContent = count;
+  console.log('Counter incremented to:', count);
+});
+
+decBtn.addEventListener('click', () => {
+  count--;
+  countDisplay.textContent = count;
+  console.log('Counter decremented to:', count);
+});
+
+themeBtn.addEventListener('click', () => {
+  colorIdx = (colorIdx + 1) % colors.length;
+  const nextColor = colors[colorIdx];
+  document.documentElement.style.setProperty('--accent', nextColor);
+  console.log('Accent color changed to:', nextColor);
+});
+
+logBtn.addEventListener('click', () => {
+  console.log('Hello from the sandboxed iframe!');
+  console.warn('Sample warning message for debugging practice.');
+});
+
+console.log('Welcome project initialized!');`
+      },
+
+      card: {
+        html: `<article class="profile-card">
+  <div class="banner"></div>
+  <div class="avatar">JD</div>
+  <h2>Jordan Davis</h2>
+  <p class="role">Frontend Architect &amp; UI Designer</p>
+  <p class="bio">Crafting responsive design systems, accessible interfaces, and delightful micro-interactions.</p>
+  
+  <div class="stats">
+    <div>
+      <strong>142</strong>
+      <span>Projects</span>
+    </div>
+    <div>
+      <strong>18.4k</strong>
+      <span>Followers</span>
+    </div>
+    <div>
+      <strong>99%</strong>
+      <span>Uptime</span>
+    </div>
+  </div>
+
+  <button id="followBtn" class="follow-btn">Follow Creator</button>
+</article>`,
+        css: `body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+  font-family: system-ui, -apple-system, sans-serif;
+  padding: 1rem;
+}
+
+.profile-card {
+  width: 100%;
+  max-width: 340px;
+  background: #1e293b;
+  border-radius: 24px;
+  overflow: hidden;
+  text-align: center;
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  padding-bottom: 1.75rem;
+}
+
+.banner {
+  height: 96px;
+  background: linear-gradient(90deg, #3b82f6, #8b5cf6, #ec4899);
+}
+
+.avatar {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: #0f172a;
+  border: 4px solid #1e293b;
+  margin: -38px auto 0.75rem;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 1.35rem;
+  color: #60a5fa;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.role {
+  color: #60a5fa;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin: 0.25rem 0 0.85rem;
+}
+
+.bio {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  line-height: 1.5;
+  padding: 0 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid rgba(255,255,255,0.08);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  padding: 0.85rem 0;
+  margin-bottom: 1.25rem;
+}
+
+.stats strong {
+  display: block;
+  font-size: 1.05rem;
+}
+
+.stats span {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.follow-btn {
+  width: calc(100% - 3rem);
+  padding: 0.7rem;
+  border-radius: 12px;
+  border: none;
+  background: #3b82f6;
+  color: white;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.follow-btn.following {
+  background: #10b981;
+}`,
+        js: `const btn = document.getElementById('followBtn');
+let isFollowing = false;
+
+btn.addEventListener('click', () => {
+  isFollowing = !isFollowing;
+  btn.textContent = isFollowing ? '✓ Following' : 'Follow Creator';
+  btn.classList.toggle('following', isFollowing);
+  console.log(isFollowing ? 'Followed Jordan Davis!' : 'Unfollowed Jordan Davis.');
+});`
+      },
+
+      todo: {
+        html: `<div class="app">
+  <header>
+    <h2>Sprint Tasks</h2>
+    <span id="taskCounter">2 remaining</span>
+  </header>
+
+  <form id="taskForm" class="input-row">
+    <input id="taskInput" type="text" placeholder="Add a new task..." required />
+    <button type="submit">Add</button>
+  </form>
+
+  <ul id="taskList"></ul>
+</div>`,
+        css: `* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #f1f5f9;
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 2.5rem 1rem;
+  color: #0f172a;
+}
+
+.app {
+  width: 100%;
+  max-width: 420px;
+  background: white;
+  border-radius: 18px;
+  padding: 1.5rem;
+  box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08);
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+header h2 { margin: 0; font-size: 1.25rem; }
+#taskCounter {
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: #e0f2fe;
+  color: #0284c7;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+}
+
+.input-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+input {
+  flex: 1;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+input:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+button[type="submit"] {
+  padding: 0.6rem 1rem;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 0.85rem;
+  background: #f8fafc;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+}
+
+li.done span {
+  text-decoration: line-through;
+  color: #94a3b8;
+}
+
+.del-btn {
+  background: none;
+  border: none;
+  color: #ef4444;
+  font-weight: bold;
+  cursor: pointer;
+  padding: 0.2rem 0.4rem;
+}`,
+        js: `let tasks = [
+  { id: 1, text: 'Build responsive navbar', done: true },
+  { id: 2, text: 'Style interactive cards', done: false },
+  { id: 3, text: 'Test mobile viewport', done: false }
+];
+
+const form = document.getElementById('taskForm');
+const input = document.getElementById('taskInput');
+const list = document.getElementById('taskList');
+const counter = document.getElementById('taskCounter');
+
+function render() {
+  list.innerHTML = '';
+  tasks.forEach(task => {
+    const li = document.createElement('li');
+    if (task.done) li.classList.add('done');
+    li.innerHTML = \`<span>\${task.text}</span><button class="del-btn" aria-label="Delete">✕</button>\`;
+    
+    li.addEventListener('click', (e) => {
+      if (e.target.classList.contains('del-btn')) {
+        tasks = tasks.filter(t => t.id !== task.id);
+        console.log('Removed task:', task.text);
+      } else {
+        task.done = !task.done;
+      }
+      render();
+    });
+    list.appendChild(li);
+  });
+
+  const left = tasks.filter(t => !t.done).length;
+  counter.textContent = \`\${left} remaining\`;
+}
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  tasks.push({ id: Date.now(), text, done: false });
+  console.log('Added task:', text);
+  input.value = '';
+  render();
+});
+
+render();`
+      },
+
+      animation: {
+        html: `<div class="universe">
+  <div class="sun"></div>
+  <div class="orbit orbit-1">
+    <div class="planet planet-1"></div>
+  </div>
+  <div class="orbit orbit-2">
+    <div class="planet planet-2"></div>
+  </div>
+  <p class="caption">Pure CSS Keyframe Orbit</p>
+</div>`,
+        css: `body {
+  margin: 0;
+  height: 100vh;
+  background: radial-gradient(ellipse at center, #0f172a 0%, #020617 100%);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-family: system-ui, sans-serif;
+}
+
+.universe {
+  position: relative;
+  width: 300px;
+  height: 300px;
+  display: grid;
+  place-items: center;
+}
+
+.sun {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #fde047, #f97316);
+  box-shadow: 0 0 45px #f59e0b, 0 0 80px rgba(249, 115, 22, 0.5);
+  animation: pulse 3s ease-in-out infinite alternate;
+}
+
+.orbit {
+  position: absolute;
+  border: 1px dashed rgba(148, 163, 184, 0.25);
+  border-radius: 50%;
+  animation: spin linear infinite;
+}
+
+.orbit-1 {
+  width: 150px;
+  height: 150px;
+  animation-duration: 5s;
+}
+
+.orbit-2 {
+  width: 240px;
+  height: 240px;
+  animation-duration: 9s;
+}
+
+.planet {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+}
+
+.planet-1 {
+  width: 16px;
+  height: 16px;
+  background: #38bdf8;
+  box-shadow: 0 0 12px #38bdf8;
+}
+
+.planet-2 {
+  width: 22px;
+  height: 22px;
+  background: #a855f7;
+  box-shadow: 0 0 14px #a855f7;
+}
+
+.caption {
+  position: absolute;
+  bottom: -42px;
+  color: #64748b;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  from { transform: scale(0.95); }
+  to { transform: scale(1.06); }
+}`,
+        js: `console.log('Orbital CSS animation running smoothly at 60fps.');`
+      },
+
+      blank: {
+        html: `<main class="container">
+  <h1>Hello, World!</h1>
+  <p>Start building your website right here.</p>
+</main>`,
+        css: `body {
+  font-family: system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 2rem;
+  background: #ffffff;
+  color: #111827;
+}`,
+        js: `// Write your JavaScript here
+console.log('Blank canvas ready!');`
+      }
+    };
+
+    /**
+     * APPLICATION STATE
+     */
+    const state = {
+      currentTemplate: 'welcome',
+      activeTab: 'html',          // 'html' | 'css' | 'js'
+      unifiedMode: false,         // false = 3-tab mode, true = single-file HTML mode
+      autoRun: true,
+      code: {
+        html: TEMPLATES.welcome.html,
+        css: TEMPLATES.welcome.css,
+        js: TEMPLATES.welcome.js
+      },
+      unifiedCode: '',
+      consoleLogs: [],
+      consoleCollapsed: false,
+      debounceTimer: null
+    };
+
+    /**
+     * DOM REFERENCES
+     */
+    const els = {
+      templateSelect: document.getElementById('templateSelect'),
+      autoRunToggle: document.getElementById('autoRunToggle'),
+      autoRunDot: document.getElementById('autoRunDot'),
+      manualRunBtn: document.getElementById('manualRunBtn'),
+      formatBtn: document.getElementById('formatBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      downloadBtn: document.getElementById('downloadBtn'),
+      splitTabs: document.getElementById('splitTabs'),
+      langTabs: document.querySelectorAll('.lang-tab'),
+      unifiedBadge: document.getElementById('unifiedBadge'),
+      modeToggleBtn: document.getElementById('modeToggleBtn'),
+      codeEditor: document.getElementById('codeEditor'),
+      lineNumbers: document.getElementById('lineNumbers'),
+      cursorPos: document.getElementById('cursorPos'),
+      activeLangLabel: document.getElementById('activeLangLabel'),
+      saveIndicator: document.getElementById('saveIndicator'),
+      workspace: document.getElementById('workspace'),
+      editorPane: document.getElementById('editorPane'),
+      splitResizer: document.getElementById('splitResizer'),
+      previewPane: document.getElementById('previewPane'),
+      viewportBtns: document.querySelectorAll('.viewport-btn'),
+      viewportBadge: document.getElementById('viewportBadge'),
+      refreshPreviewBtn: document.getElementById('refreshPreviewBtn'),
+      iframeStage: document.getElementById('iframeStage'),
+      previewFrame: document.getElementById('previewFrame'),
+      consolePanel: document.getElementById('consolePanel'),
+      consoleHeader: document.getElementById('consoleHeader'),
+      consoleChevron: document.getElementById('consoleChevron'),
+      consoleCount: document.getElementById('consoleCount'),
+      consoleErrorBadge: document.getElementById('consoleErrorBadge'),
+      clearConsoleBtn: document.getElementById('clearConsoleBtn'),
+      consoleOutput: document.getElementById('consoleOutput'),
+      mobileTabCode: document.getElementById('mobileTabCode'),
+      mobileTabPreview: document.getElementById('mobileTabPreview'),
+      toastContainer: document.getElementById('toastContainer'),
+      confirmModal: document.getElementById('confirmModal'),
+      cancelResetBtn: document.getElementById('cancelResetBtn'),
+      confirmResetBtn: document.getElementById('confirmResetBtn')
+    };
+
+    /**
+     * UTILITY: Show Non-Blocking Toast Notification
+     */
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-ide-panel border-blue-500/50 text-white',
+        success: 'bg-ide-panel border-emerald-500/50 text-emerald-300',
+        warn: 'bg-ide-panel border-amber-500/50 text-amber-300'
+      };
+      const toast = document.createElement('div');
+      toast.className = `px-3.5 py-2 rounded-lg border text-xs font-medium shadow-xl transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      els.toastContainer.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2400);
+    }
+
+    /**
+     * EDITOR LINE NUMBERS & CURSOR TELEMETRY
+     */
+    function updateLineNumbers() {
+      const lines = els.codeEditor.value.split('\n').length;
+      let html = '';
+      for (let i = 1; i <= lines; i++) {
+        html += i + '\n';
+      }
+      els.lineNumbers.textContent = html;
+    }
+
+    function updateCursorPosition() {
+      const pos = els.codeEditor.selectionStart;
+      const textUpToCursor = els.codeEditor.value.substring(0, pos);
+      const lines = textUpToCursor.split('\n');
+      const lineNum = lines.length;
+      const colNum = lines[lines.length - 1].length + 1;
+      els.cursorPos.textContent = `Ln ${lineNum}, Col ${colNum}`;
+    }
+
+    /**
+     * COMBINE CODE INTO FULL HTML DOCUMENT
+     */
+    function buildCombinedDocument(includeConsoleHook = true) {
+      // Console & error bridge injected into the preview iframe
+      const consoleBridgeScript = includeConsoleHook ? `
+<script>
+(function() {
+  const send = (level, args) => {
+    try {
+      const serialized = Array.from(args).map(item => {
+        if (item === null) return 'null';
+        if (item === undefined) return 'undefined';
+        if (typeof item === 'object') {
+          try { return JSON.stringify(item, null, 2); }
+          catch (e) { return String(item); }
+        }
+        return String(item);
+      });
+      window.parent.postMessage({
+        source: 'codecanvas-console',
+        level: level,
+        args: serialized
+      }, '*');
+    } catch (err) {}
+  };
+
+  const origLog = console.log;
+  const origWarn = console.warn;
+  const origError = console.error;
+  const origInfo = console.info;
+
+  console.log = function(...args) { send('log', args); origLog.apply(console, args); };
+  console.info = function(...args) { send('info', args); origInfo.apply(console, args); };
+  console.warn = function(...args) { send('warn', args); origWarn.apply(console, args); };
+  console.error = function(...args) { send('error', args); origError.apply(console, args); };
+
+  window.addEventListener('error', function(e) {
+    send('error', [e.message + (e.lineno ? ' (Line ' + e.lineno + ')' : '')]);
+  });
+
+  window.addEventListener('unhandledrejection', function(e) {
+    send('error', ['Unhandled Promise Rejection: ' + (e.reason && e.reason.message ? e.reason.message : e.reason)]);
+  });
+})();
+<\/script>` : '';
+
+      if (state.unifiedMode) {
+        let raw = state.unifiedCode;
+        if (includeConsoleHook) {
+          if (raw.includes('<head>')) {
+            return raw.replace('<head>', `<head>${consoleBridgeScript}`);
+          } else if (raw.includes('<body>')) {
+            return raw.replace('<body>', `<body>${consoleBridgeScript}`);
+          }
+          return `${consoleBridgeScript}\n${raw}`;
+        }
+        return raw;
+      }
+
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeCanvas Export</title>
+  ${consoleBridgeScript}
+  <style>
+${state.code.css}
+  </style>
+</head>
+<body>
+${state.code.html}
+  <script>
+${state.code.js}
+  <\/script>
+</body>
+</html>`;
+    }
+
+    /**
+     * RENDER LIVE PREVIEW IN SANDBOXED IFRAME
+     */
+    function renderPreview() {
+      clearConsole(false);
+      const fullHtml = buildCombinedDocument(true);
+      els.previewFrame.srcdoc = fullHtml;
+      els.saveIndicator.textContent = '● Live Synced';
+      els.saveIndicator.className = 'text-emerald-400';
+    }
+
+    function schedulePreviewUpdate() {
+      if (!state.autoRun) {
+        els.saveIndicator.textContent = '● Unsaved changes';
+        els.saveIndicator.className = 'text-amber-400';
+        return;
+      }
+      els.saveIndicator.textContent = '● Updating...';
+      els.saveIndicator.className = 'text-blue-400';
+      clearTimeout(state.debounceTimer);
+      state.debounceTimer = setTimeout(() => {
+        renderPreview();
+      }, 320);
+    }
+
+    /**
+     * CONSOLE PANEL MANAGEMENT
+     */
+    function appendConsoleEntry(level, args) {
+      if (state.consoleLogs.length === 0) {
+        els.consoleOutput.innerHTML = '';
+      }
+      state.consoleLogs.push({ level, args });
+
+      const row = document.createElement('div');
+      const time = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      let styleClass = 'text-ide-text border-ide-border/40';
+      let badge = '<span class="text-ide-muted mr-2">›</span>';
+
+      if (level === 'warn') {
+        styleClass = 'bg-amber-500/10 text-amber-300 border-amber-500/20';
+        badge = '<span class="text-amber-400 font-bold mr-2">⚠</span>';
+      } else if (level === 'error') {
+        styleClass = 'bg-rose-500/10 text-rose-300 border-rose-500/25';
+        badge = '<span class="text-rose-400 font-bold mr-2">✕</span>';
+      } else if (level === 'info') {
+        styleClass = 'bg-blue-500/10 text-blue-300 border-blue-500/20';
+        badge = '<span class="text-blue-400 font-bold mr-2">ℹ</span>';
+      }
+
+      row.className = `px-2 py-1 rounded border-b flex items-start justify-between gap-2 break-all ${styleClass}`;
+
+      const leftSpan = document.createElement('span');
+      leftSpan.className = 'whitespace-pre-wrap';
+      leftSpan.innerHTML = badge;
+      leftSpan.appendChild(document.createTextNode(args.join(' ')));
+
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'text-[10px] text-ide-muted/70 shrink-0';
+      timeSpan.textContent = time;
+
+      row.appendChild(leftSpan);
+      row.appendChild(timeSpan);
+      els.consoleOutput.appendChild(row);
+      els.consoleOutput.scrollTop = els.consoleOutput.scrollHeight;
+
+      updateConsoleBadges();
+    }
+
+    function clearConsole(showPlaceholder = true) {
+      state.consoleLogs = [];
+      els.consoleOutput.innerHTML = showPlaceholder
+        ? '<div class="text-ide-muted/70 italic text-[11px] px-1">Console cleared.</div>'
+        : '';
+      updateConsoleBadges();
+    }
+
+    function updateConsoleBadges() {
+      const total = state.consoleLogs.length;
+      const errors = state.consoleLogs.filter(l => l.level === 'error').length;
+      els.consoleCount.textContent = total;
+      if (errors > 0) {
+        els.consoleErrorBadge.classList.remove('hidden');
+        els.consoleErrorBadge.textContent = `${errors} error${errors > 1 ? 's' : ''}`;
+      } else {
+        els.consoleErrorBadge.classList.add('hidden');
+      }
+    }
+
+    // Listen to postMessage events from inside the sandboxed iframe
+    window.addEventListener('message', (event) => {
+      if (event.data && event.data.source === 'codecanvas-console') {
+        appendConsoleEntry(event.data.level, event.data.args);
+      }
+    });
+
+    /**
+     * SWITCH TABS & UNIFIED SINGLE-FILE MODE
+     */
+    function syncEditorFromState() {
+      if (state.unifiedMode) {
+        els.codeEditor.value = state.unifiedCode;
+        els.activeLangLabel.textContent = 'HTML (SINGLE FILE)';
+      } else {
+        els.codeEditor.value = state.code[state.activeTab];
+        els.activeLangLabel.textContent = state.activeTab.toUpperCase();
+      }
+      updateLineNumbers();
+      updateCursorPosition();
+    }
+
+    function switchTab(lang) {
+      if (state.unifiedMode) return;
+      state.activeTab = lang;
+
+      els.langTabs.forEach(tab => {
+        const isMatch = tab.dataset.lang === lang;
+        if (isMatch) {
+          tab.classList.add('active-tab', 'bg-ide-bg', 'border-ide-border', 'font-semibold');
+          tab.classList.remove('border-transparent', 'text-ide-muted', 'font-medium');
+          if (lang === 'html') tab.classList.add('text-orange-400');
+          if (lang === 'css') tab.classList.add('text-sky-400');
+          if (lang === 'js') tab.classList.add('text-yellow-400');
+        } else {
+          tab.classList.remove('active-tab', 'bg-ide-bg', 'border-ide-border', 'font-semibold', 'text-orange-400', 'text-sky-400', 'text-yellow-400');
+          tab.classList.add('border-transparent', 'text-ide-muted', 'font-medium');
+        }
+      });
+
+      syncEditorFromState();
+      els.codeEditor.focus();
+    }
+
+    function toggleUnifiedMode() {
+      if (!state.unifiedMode) {
+        // Convert split HTML/CSS/JS into a single clean HTML document
+        state.unifiedCode = buildCombinedDocument(false);
+        state.unifiedMode = true;
+        els.splitTabs.classList.add('hidden');
+        els.unifiedBadge.classList.remove('hidden');
+        els.unifiedBadge.classList.add('flex');
+        els.modeToggleBtn.textContent = '3-Tab Mode (HTML/CSS/JS)';
+        showToast('Switched to Single-File HTML Mode', 'info');
+      } else {
+        // Parse <style> and <script> back into split tabs if present
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(state.unifiedCode, 'text/html');
+        const styleTag = doc.querySelector('style');
+        const scriptTag = doc.querySelector('script');
+
+        if (styleTag) {
+          state.code.css = styleTag.textContent.trim();
+          styleTag.remove();
+        }
+        if (scriptTag) {
+          state.code.js = scriptTag.textContent.trim();
+          scriptTag.remove();
+        }
+        state.code.html = doc.body ? doc.body.innerHTML.trim() : state.unifiedCode;
+
+        state.unifiedMode = false;
+        els.unifiedBadge.classList.add('hidden');
+        els.unifiedBadge.classList.remove('flex');
+        els.splitTabs.classList.remove('hidden');
+        els.modeToggleBtn.textContent = 'Single-File Mode';
+        switchTab(state.activeTab);
+        showToast('Switched to 3-Tab Split Mode', 'info');
+      }
+      syncEditorFromState();
+      renderPreview();
+    }
+
+    /**
+     * LIGHTWEIGHT CODE FORMATTER
+     */
+    function formatCurrentCode() {
+      let raw = els.codeEditor.value;
+      const lang = state.unifiedMode ? 'html' : state.activeTab;
+
+      try {
+        if (lang === 'css' || lang === 'js') {
+          // Clean indentation based on curly braces
+          const lines = raw.split('\n').map(l => l.trim()).filter((l, idx, arr) => !(l === '' && arr[idx - 1] === ''));
+          let indent = 0;
+          const formatted = lines.map(line => {
+            if (line.startsWith('}') || line.startsWith(']') || line.startsWith(')')) {
+              indent = Math.max(0, indent - 1);
+            }
+            const out = '  '.repeat(indent) + line;
+            const opens = (line.match(/\{/g) || []).length;
+            const closes = (line.match(/\}/g) || []).length;
+            indent = Math.max(0, indent + opens - closes);
+            return out;
+          });
+          raw = formatted.join('\n');
+        } else {
+          // Basic HTML tag indentation
+          const lines = raw.split('\n').map(l => l.trim()).filter((l, idx, arr) => !(l === '' && arr[idx - 1] === ''));
+          let indent = 0;
+          const voidTags = /^<(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr|!DOCTYPE)/i;
+          const formatted = lines.map(line => {
+            if (/^<\//.test(line)) {
+              indent = Math.max(0, indent - 1);
+            }
+            const out = '  '.repeat(indent) + line;
+            if (/^<[a-zA-Z0-9-]+[^>]*[^\/]>$/.test(line) && !voidTags.test(line) && !/<\/[a-zA-Z0-9-]+>$/.test(line)) {
+              indent++;
+            }
+            return out;
+          });
+          raw = formatted.join('\n');
+        }
+
+        els.codeEditor.value = raw;
+        if (state.unifiedMode) state.unifiedCode = raw;
+        else state.code[state.activeTab] = raw;
+
+        updateLineNumbers();
+        schedulePreviewUpdate();
+        showToast('Code formatted', 'success');
+      } catch (err) {
+        showToast('Could not auto-format code', 'warn');
+      }
+    }
+
+    /**
+     * EDITOR KEYBOARD ERGONOMICS (Tab Indentation, Enter Auto-Indent, Auto-Close Brackets)
+     */
+    els.codeEditor.addEventListener('keydown', (e) => {
+      const start = els.codeEditor.selectionStart;
+      const end = els.codeEditor.selectionEnd;
+      const val = els.codeEditor.value;
+
+      // Ctrl/Cmd + Enter => Immediate Run
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        renderPreview();
+        showToast('Preview executed', 'success');
+        return;
+      }
+
+      // Tab key => Insert 2 spaces
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        els.codeEditor.value = val.substring(0, start) + '  ' + val.substring(end);
+        els.codeEditor.selectionStart = els.codeEditor.selectionEnd = start + 2;
+        handleEditorInput();
+        return;
+      }
+
+      // Enter key => Preserve current line indentation
+      if (e.key === 'Enter') {
+        const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+        const currentLine = val.substring(lineStart, start);
+        const leadingSpaces = currentLine.match(/^\s*/)[0];
+        const prevChar = val[start - 1];
+        const nextChar = val[end];
+
+        if ((prevChar === '{' && nextChar === '}') || (prevChar === '>' && nextChar === '<')) {
+          e.preventDefault();
+          const insert = `\n${leadingSpaces}  \n${leadingSpaces}`;
+          els.codeEditor.value = val.substring(0, start) + insert + val.substring(end);
+          els.codeEditor.selectionStart = els.codeEditor.selectionEnd = start + leadingSpaces.length + 3;
+          handleEditorInput();
+          return;
+        }
+
+        const extraIndent = (prevChar === '{' || prevChar === '[') ? '  ' : '';
+        if (leadingSpaces || extraIndent) {
+          e.preventDefault();
+          const insert = '\n' + leadingSpaces + extraIndent;
+          els.codeEditor.value = val.substring(0, start) + insert + val.substring(end);
+          els.codeEditor.selectionStart = els.codeEditor.selectionEnd = start + insert.length;
+          handleEditorInput();
+          return;
+        }
+      }
+
+      // Auto-closing pairs
+      const pairs = { '{': '}', '[': ']', '(': ')', '"': '"', "'": "'" };
+      if (pairs[e.key] && start === end) {
+        const nextChar = val[end];
+        if (!nextChar || /\s|[\}\]\)\>;,]/.test(nextChar)) {
+          e.preventDefault();
+          els.codeEditor.value = val.substring(0, start) + e.key + pairs[e.key] + val.substring(end);
+          els.codeEditor.selectionStart = els.codeEditor.selectionEnd = start + 1;
+          handleEditorInput();
+        }
+      }
+    });
+
+    function handleEditorInput() {
+      const val = els.codeEditor.value;
+      if (state.unifiedMode) {
+        state.unifiedCode = val;
+      } else {
+        state.code[state.activeTab] = val;
+      }
+      updateLineNumbers();
+      updateCursorPosition();
+      schedulePreviewUpdate();
+    }
+
+    els.codeEditor.addEventListener('input', handleEditorInput);
+    els.codeEditor.addEventListener('click', updateCursorPosition);
+    els.codeEditor.addEventListener('keyup', updateCursorPosition);
+    els.codeEditor.addEventListener('scroll', () => {
+      els.lineNumbers.scrollTop = els.codeEditor.scrollTop;
+    });
+
+    /**
+     * DRAGGABLE SPLIT PANE RESIZER
+     */
+    let isDraggingSplit = false;
+
+    els.splitResizer.addEventListener('mousedown', (e) => {
+      isDraggingSplit = true;
+      document.body.classList.add('is-resizing');
+      els.splitResizer.classList.add('resizer-active');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDraggingSplit) return;
+      const rect = els.workspace.getBoundingClientRect();
+      const offsetX = e.clientX - rect.left;
+      const minWidth = 260;
+      const maxWidth = rect.width - 260;
+      const clampedX = Math.max(minWidth, Math.min(maxWidth, offsetX));
+      const percent = (clampedX / rect.width) * 100;
+      els.editorPane.style.width = `${percent}%`;
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isDraggingSplit) {
+        isDraggingSplit = false;
+        document.body.classList.remove('is-resizing');
+        els.splitResizer.classList.remove('resizer-active');
+      }
+    });
+
+    /**
+     * RESPONSIVE VIEWPORT SWITCHING (Desktop 100%, Tablet 768px, Mobile 375px)
+     */
+    els.viewportBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const vp = btn.dataset.viewport;
+        els.viewportBtns.forEach(b => {
+          b.classList.remove('active-vp', 'bg-ide-hover', 'text-white');
+          b.classList.add('text-ide-muted');
+        });
+        btn.classList.add('active-vp', 'bg-ide-hover', 'text-white');
+        btn.classList.remove('text-ide-muted');
+        els.viewportBadge.textContent = vp;
+
+        if (vp === '100%') {
+          els.iframeStage.classList.remove('p-4');
+          els.previewFrame.style.width = '100%';
+          els.previewFrame.style.height = '100%';
+          els.previewFrame.style.borderRadius = '0px';
+        } else {
+          els.iframeStage.classList.add('p-4');
+          els.previewFrame.style.width = vp;
+          els.previewFrame.style.maxWidth = '100%';
+          els.previewFrame.style.height = '100%';
+          els.previewFrame.style.borderRadius = '12px';
+        }
+      });
+    });
+
+    /**
+     * TOP BAR CONTROLS & ACTIONS
+     */
+    // Template Selector
+    els.templateSelect.addEventListener('change', (e) => {
+      const key = e.target.value;
+      state.currentTemplate = key;
+      const tpl = TEMPLATES[key];
+      state.code = { html: tpl.html, css: tpl.css, js: tpl.js };
+      if (state.unifiedMode) {
+        state.unifiedCode = buildCombinedDocument(false);
+      }
+      syncEditorFromState();
+      renderPreview();
+      showToast(`Loaded "${e.target.options[e.target.selectedIndex].text}"`, 'info');
+    });
+
+    // Auto-Run Toggle
+    els.autoRunToggle.addEventListener('click', () => {
+      state.autoRun = !state.autoRun;
+      if (state.autoRun) {
+        els.autoRunToggle.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/15 text-emerald-400 transition';
+        els.autoRunDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        renderPreview();
+        showToast('Auto-Run enabled', 'success');
+      } else {
+        els.autoRunToggle.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-transparent text-ide-muted hover:text-white transition';
+        els.autoRunDot.className = 'w-2 h-2 rounded-full bg-ide-muted';
+        showToast('Auto-Run paused — Click Run to preview', 'warn');
+      }
+    });
+
+    // Manual Run & Refresh
+    els.manualRunBtn.addEventListener('click', () => {
+      renderPreview();
+      showToast('Code executed', 'success');
+    });
+
+    els.refreshPreviewBtn.addEventListener('click', () => {
+      renderPreview();
+      showToast('Preview reloaded', 'info');
+    });
+
+    // Format Button
+    els.formatBtn.addEventListener('click', formatCurrentCode);
+
+    // Reset Modal Flow
+    els.resetBtn.addEventListener('click', () => {
+      els.confirmModal.classList.remove('hidden');
+    });
+    els.cancelResetBtn.addEventListener('click', () => {
+      els.confirmModal.classList.add('hidden');
+    });
+    els.confirmResetBtn.addEventListener('click', () => {
+      const tpl = TEMPLATES[state.currentTemplate];
+      state.code = { html: tpl.html, css: tpl.css, js: tpl.js };
+      if (state.unifiedMode) {
+        state.unifiedCode = buildCombinedDocument(false);
+      }
+      syncEditorFromState();
+      renderPreview();
+      els.confirmModal.classList.add('hidden');
+      showToast('Template reset to default', 'info');
+    });
+
+    // Download Standalone HTML File
+    els.downloadBtn.addEventListener('click', () => {
+      const standaloneHtml = buildCombinedDocument(false);
+      const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `codecanvas-${state.currentTemplate}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded standalone HTML file!', 'success');
+    });
+
+    // Language Tabs & Single-File Mode Toggle
+    els.langTabs.forEach(tab => {
+      tab.addEventListener('click', () => switchTab(tab.dataset.lang));
+    });
+    els.modeToggleBtn.addEventListener('click', toggleUnifiedMode);
+
+    // Console Collapse & Clear
+    els.consoleHeader.addEventListener('click', () => {
+      state.consoleCollapsed = !state.consoleCollapsed;
+      if (state.consoleCollapsed) {
+        els.consolePanel.classList.remove('h-36');
+        els.consolePanel.classList.add('h-8');
+        els.consoleChevron.classList.add('-rotate-90');
+      } else {
+        els.consolePanel.classList.remove('h-8');
+        els.consolePanel.classList.add('h-36');
+        els.consoleChevron.classList.remove('-rotate-90');
+      }
+    });
+
+    els.clearConsoleBtn.addEventListener('click', () => clearConsole(true));
+
+    // Mobile View Switcher (< 768px)
+    els.mobileTabCode.addEventListener('click', () => {
+      els.editorPane.classList.remove('hidden');
+      els.editorPane.classList.add('flex');
+      els.previewPane.classList.add('hidden');
+      els.previewPane.classList.remove('flex');
+      els.mobileTabCode.className = 'flex-1 py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white transition';
+      els.mobileTabPreview.className = 'flex-1 py-1.5 rounded-md text-xs font-semibold bg-ide-panel text-ide-muted hover:text-white transition';
+    });
+
+    els.mobileTabPreview.addEventListener('click', () => {
+      els.previewPane.classList.remove('hidden');
+      els.previewPane.classList.add('flex');
+      els.editorPane.classList.add('hidden');
+      els.editorPane.classList.remove('flex');
+      els.mobileTabPreview.className = 'flex-1 py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white transition';
+      els.mobileTabCode.className = 'flex-1 py-1.5 rounded-md text-xs font-semibold bg-ide-panel text-ide-muted hover:text-white transition';
+    });
+
+    /**
+     * INITIALIZE APPLICATION ON LOAD
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      syncEditorFromState();
+      renderPreview();
+    });
+  </script>
+</body>
+</html>
